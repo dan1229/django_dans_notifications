@@ -54,6 +54,14 @@
 - fix: rebuild the executor lazily on submit (or fall back to sync), and cover it with a test that calls `shutdown()` then sends
 
 
+#### a fast email send closes the caller's database connection *(2026-12-14)*
+- `send_email` attaches its result callback after the send is already submitted. if the send has finished by then, Python runs the callback at once in the caller's own thread, and its `connection.close()` closes the caller's connection instead of the worker's
+- seen in preon-site: about 2 test runs in 1,000 die in `setUp` with `InterfaceError: connection already closed`, right after a user is created. inside a transaction a live request would fail the same way
+- **done when:** a send that finishes before the callback is attached leaves the caller's connection open, shown by a test that hands `send_email_async` an already-finished future
+- **needs:** nothing - ready to build
+- **code:** `django_dans_notifications/models/notifications.py` (`add_done_callback` in the send path, `connection.close()` in `_make_send_result_callback`)
+
+
 #### install the standard release workflow
 - there is no `.github/workflows/detect-version.yml` here at all - releasing means opening
   the Actions tab and running `release.yml` by hand
